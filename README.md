@@ -4,8 +4,8 @@ Arduino Uno (ATmega328P @ 16 MHz) between the oven's main board and its
 keypad: it **simulates key presses** on the scanning keypad matrix and
 **reads the four mode LEDs** from the oven's I2C bus.
 
-Current firmware: **`oven-key-v3/`** (v3.7). Everything else in the repo is
-earlier work and diagnostic tools (see the end of this file).
+Current firmware: **`oven-controller.ino`** (v3.7). Everything else in the
+repo is earlier work and diagnostic tools, archived under `archive/`.
 
 ## Wiring
 
@@ -22,8 +22,8 @@ D0/D1 are the USB serial link; never connect them to the oven.
 ## Build & flash
 
 ```
-arduino-cli compile -b arduino:avr:uno oven-key-v3
-arduino-cli upload  -b arduino:avr:uno -p COM4 --verbose oven-key-v3
+arduino-cli compile -b arduino:avr:uno oven-controller.ino
+arduino-cli upload  -b arduino:avr:uno -p COM4 --verbose oven-controller.ino
 ```
 
 (`-p /dev/ttyACM0` on Linux.) Keep `--verbose`: a quiet upload can exit 0
@@ -175,7 +175,7 @@ Wire bytes (address byte = 7-bit address << 1 | R/W), `a`/`n` = ACK/NACK,
 
 ## How it works
 
-**Keypad scan** (measured with `scan-capture/`): 12.5 us slots, rows back to
+**Keypad scan** (measured with `archive/scan-capture.ino`): 12.5 us slots, rows back to
 back with no gap, active LOW:
 
 ```
@@ -206,19 +206,25 @@ the >= 7.5 us SCL-low phase. Traffic at idle:
 | 0x56 | write `08`, read 2 bytes | idle poll; while running more registers (e.g. `32 00` = 50, the target temperature) |
 | 0x50 | EEPROM-like reads | only while running |
 
-Captures of a segment entry and a test run: `captures/2026-12-17/`.
+Captures of a segment entry and a test run are in the git history (removed
+from the tree).
 
-## Other sketches and tools
+## Archive (`archive/`)
 
-- `scan-capture/`: passive keypad scan timing capture (drives nothing).
-- `v22/`, `from-claude/`, `oven-bisect/`, ...: earlier v1/v2 key-simulation
-  attempts (ISR based, too slow).
-- `i2c-capture/`, `i2c-key-hybrid/`, `i2c_decode.py`, `i2c-findings.md`:
-  earlier I2C sniffing (pin-change ISR, loses bits).
-- `oven-controller.ino` + `monitor.py`: the original pin monitor, documented
-  below.
+Earlier work, kept for reference - not the production firmware.
 
-## Legacy: pin monitor (`oven-controller.ino`)
+- `scan-capture.ino`: passive keypad scan timing capture (drives nothing).
+- `oven-bisect/`, `v22/`, `row-scan/`, `oven-diag/`: earlier v1/v2
+  key-simulation attempts (ISR based, too slow).
+- `i2c-capture/`, `i2c-decode/`, `i2c-decode2/`, `i2c-key-hybrid/`,
+  `i2c-monitor/`, `i2c-passive/`: earlier I2C sniffing (pin-change ISR, loses
+  bits); `host/i2c_decode.py` is the matching Python decoder.
+- `oven-loop-test/`: loop / serial-cost diagnostic (see "Legacy" below).
+- `oven-controller.ino`: the original pin monitor (see "Legacy" below).
+
+`host/monitor.py` is the live TUI for the legacy pin monitor.
+
+## Legacy: pin monitor (`archive/oven-controller.ino`)
 
 Pin monitoring on an Arduino Uno (ATmega328P @ 16 MHz), streaming continuously
 over USB serial (CDC, 115200 baud).
@@ -266,9 +272,9 @@ recovers hangs.
 ### Build & flash
 
 ```
-cd ~/pro/oven-controller
-arduino-cli compile -b arduino:avr:uno --warnings none .
-arduino-cli upload -p /dev/ttyACM0 -b arduino:avr:uno --verbose .
+cd ~/pro/oven-controller/archive
+arduino-cli compile -b arduino:avr:uno --warnings none oven-controller.ino
+arduino-cli upload -p /dev/ttyACM0 -b arduino:avr:uno --verbose oven-controller.ino
 ```
 
 The Uno is USB-CDC: port is `/dev/ttyACM0`, group `uucp` (koyo is a member).
@@ -290,15 +296,15 @@ discard it.
 
 ### Monitoring the inputs
 
-- **Live TUI** (recommended): `python3 monitor.py`
+- **Live TUI** (recommended): `python3 host/monitor.py`
   One row per channel: current value, seconds since its last change,
   total change count, and a sparkline of recent samples (digital:
   ▁▃█ activity; analog: 0–1023 bar plus min/max). A banner appears
   whenever the board's `t` restarts (brownout reset). `q`/Esc quits,
   `Ctrl-C` too. Any Python ≥3.6.
-- **Plain digest** (pipeable): `python3 monitor.py --plain`
+- **Plain digest** (pipeable): `python3 host/monitor.py --plain`
   One line per 0.5 s: `uptime  D2:1 D3:0 … A0:275 A1:277`.
-- **Logging while watching**: `python3 monitor.py --log oven.log`
+- **Logging while watching**: `python3 host/monitor.py --log oven.log`
   appends the raw stream to the file alongside the display.
 - **Zero-setup**: `stty -F /dev/ttyACM0 115200 raw -echo && cat /dev/ttyACM0`
   for the raw stream, or
@@ -308,7 +314,7 @@ discard it.
   then any script over the file — every value change carries its exact
   µs timestamp in `t`.
 
-### oven-loop-test/
+### oven-loop-test (`archive/oven-loop-test/`)
 
 Diagnostic sketch used to characterize the sampling loop and the serial cost
 (loop counter + sample/print split timings). Not the production firmware.

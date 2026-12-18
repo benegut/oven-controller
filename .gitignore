@@ -2,3 +2,12 @@ __pycache__/
 host/program.json
 host/programs.json
 host/programs.json.tmp
+
+# raw serial-capture / firmware binary dumps — re-generated, not source
+*.bin
+*.hex
+
+# arduino-cli same-named build-copy subdirs (regenerated on build)
+**/oven-controllerV1/
+**/oven-controllerv2/
+**/oven-controllerV2v22/
